@@ -93,8 +93,10 @@ For Android checks, use JDK 17 and the Android SDK:
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 cd packages/play-billing/native/android/SDK
-./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug
+./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug :provider-check:assembleDebug
 ```
+
+`:provider-check:assembleDebug` compiles `native/android/PlayBilling.kt` against local stubs for `ExactModuleContext` and the generated contract types, so provider API drift is caught without an Exact app build.
 
 ## License
 

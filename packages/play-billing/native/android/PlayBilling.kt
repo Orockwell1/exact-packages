@@ -19,7 +19,9 @@ private val gateways = mutableMapOf<ExactModuleContext, BillingGateway>()
 
 private fun gateway(context: ExactModuleContext): BillingGateway =
     gateways.getOrPut(context) {
-        BillingClientGateway(context.requireAndroidContext()).also { billing ->
+        val androidContext = context.androidContext
+            ?: throw IllegalStateException("ExactModuleContext has no active Android Context")
+        BillingClientGateway(androidContext).also { billing ->
             context.onStop {
                 gateways.remove(context, billing)
                 billing.disconnect()
@@ -69,7 +71,7 @@ suspend fun purchase(
 ): Purchase {
     validateProductType(productType)
     require(productId.isNotBlank()) { "productId must not be blank" }
-    val activity = context.requireAndroidContext() as? Activity
+    val activity = context.androidContext as? Activity
         ?: throw PlayBillingError("UNAVAILABLE", "Google Play purchases require a foreground Android activity")
     val catalog = gateway(context).productDetails(productType, listOf(productId))
     val product = catalog.productDetails.firstOrNull { it.productId == productId }

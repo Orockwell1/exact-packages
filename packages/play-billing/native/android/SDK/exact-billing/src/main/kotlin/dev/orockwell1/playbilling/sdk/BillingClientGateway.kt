@@ -11,13 +11,13 @@ import com.android.billingclient.api.ProductDetails as GoogleProductDetails
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -49,27 +49,25 @@ class BillingClientGateway(
 
     private suspend fun connectInternal(): BillingResult = withContext(Dispatchers.Main) {
         if (client.isReady) return@withContext BillingResult(BillingResult.BILLING_OK, "")
-        suspendCancellableCoroutine { continuation ->
-            val pending = connected
-            if (pending != null) {
-                continuation.resume(BillingResult(BillingResult.ERROR, "Connection already in progress"))
-                return@suspendCancellableCoroutine
-            }
-            val deferred = CompletableDeferred<BillingResult>()
-            connected = deferred
-            deferred.invokeOnCompletion { connected = null }
+        val pending = connected
+        if (pending != null) return@withContext pending.await()
+        val deferred = CompletableDeferred<BillingResult>()
+        connected = deferred
+        deferred.invokeOnCompletion { if (connected === deferred) connected = null }
+        try {
             client.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: GoogleBillingResult) {
                     deferred.complete(mapResult(result))
-                    continuation.resume(mapResult(result))
                 }
 
                 override fun onBillingServiceDisconnected() {
-                    connected = null
+                    // Auto-reconnect reports through onBillingSetupFinished; keep awaiting it.
                 }
             })
-            continuation.invokeOnCancellation { client.endConnection() }
+        } catch (error: Throwable) {
+            deferred.complete(BillingResult(BillingResult.ERROR, error.message ?: "Connection failed"))
         }
+        deferred.await()
     }
 
     override suspend fun productDetails(productType: String, productIds: List<String>): ProductDetailsResult =
@@ -144,35 +142,40 @@ class BillingClientGateway(
                 params.productDetails.oneTimeOffers.firstOrNull { it.offerToken != null }
                     ?.offerToken?.let(productParams::setOfferToken)
             }
-            val flow = BillingFlowParams.newBuilder()
+            val flowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(listOf(productParams.build()))
-                .setObfuscatedAccountId(params.obfuscatedAccountId?.takeIf { it.isNotBlank() } ?: "")
-                .build()
-            val launchResult = client.launchBillingFlow(activity, flow)
-            if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                return@withContext launchOutcome(mapResult(launchResult))
+            params.obfuscatedAccountId?.takeIf { it.isNotBlank() }?.let(flowParams::setObfuscatedAccountId)
+            val flow = flowParams.build()
+            val update = CompletableDeferred<Pair<GoogleBillingResult, List<com.android.billingclient.api.Purchase>>>()
+            val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
+                update.complete(purchaseUpdates.first())
             }
-            val (result, purchases) = purchaseUpdates.first { (billingResult, _) ->
-                billingResult.responseCode == BillingClient.BillingResponseCode.OK || billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED
-            }
-            if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                return@withContext launchOutcome(mapResult(result))
-            }
-            val purchase = purchases.firstOrNull { it.purchaseToken.isNotBlank() }
-                ?: return@withContext PurchaseOutcome.Cancelled
-            when (purchase.purchaseState) {
-                com.android.billingclient.api.Purchase.PurchaseState.PURCHASED -> PurchaseOutcome.Purchased
-                com.android.billingclient.api.Purchase.PurchaseState.PENDING -> PurchaseOutcome.Pending
-                else -> PurchaseOutcome.Cancelled
+            try {
+                val launchResult = client.launchBillingFlow(activity, flow)
+                if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                    return@withContext launchOutcome(mapResult(launchResult))
+                }
+                val (result, purchases) = update.await()
+                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                    return@withContext launchOutcome(mapResult(result))
+                }
+                val purchase = purchases.firstOrNull { it.purchaseToken.isNotBlank() }
+                    ?: return@withContext PurchaseOutcome.Cancelled
+                when (purchase.purchaseState) {
+                    com.android.billingclient.api.Purchase.PurchaseState.PURCHASED -> PurchaseOutcome.Purchased
+                    com.android.billingclient.api.Purchase.PurchaseState.PENDING -> PurchaseOutcome.Pending
+                    else -> PurchaseOutcome.Cancelled
+                }
+            } finally {
+                waiter.cancel()
             }
         }
 
     override fun updates(): Flow<StorePurchase> = flow {
         purchaseUpdates.collect { (result, purchases) ->
-            if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                throw BillingException(mapResult(result))
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                purchases.map(::mapPurchase).forEach { emit(it) }
             }
-            purchases.map(::mapPurchase).forEach { emit(it) }
         }
     }
 
@@ -213,6 +216,7 @@ private fun mapProductDetails(details: GoogleProductDetails): ProductDetails = P
             offerToken = offer.offerToken,
         )
     },
+    googleDetails = details,
     subscriptionOffers = details.subscriptionOfferDetails.orEmpty().map { offer ->
         SubscriptionOffer(
             basePlanId = offer.basePlanId,

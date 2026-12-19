@@ -1,0 +1,21 @@
+android {
+    namespace 'dev.orockwell1.playbilling.providercheck'
+
+    sourceSets {
+        main {
+            java.srcDir 'src/main/kotlin'
+            java.srcDir "$buildDir/generated/provider"
+        }
+    }
+}
+
+def playBillingProvider = file('../../PlayBilling.kt')
+tasks.register('copyPlayBillingProvider', Copy) {
+    from playBillingProvider
+    into "$buildDir/generated/provider"
+}
+tasks.named('preBuild') { dependsOn 'copyPlayBillingProvider' }
+
+dependencies {
+    implementation project(':exact-billing')
+}

@@ -44,4 +44,4 @@ jobs:
       - run: bun run typecheck
       - run: bun test packages/
       - run: bun run --cwd packages/play-billing build
-      - run: cd packages/play-billing/native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug --console=plain
+      - run: cd packages/play-billing/native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug :provider-check:assembleDebug --console=plain

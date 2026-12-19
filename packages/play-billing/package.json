@@ -30,6 +30,7 @@
     "native/android/SDK/gradlew.bat",
     "native/android/SDK/gradle/wrapper/*",
     "native/android/SDK/exact-billing/src",
+    "native/android/SDK/provider-check",
     "package.json",
     "LICENSE"
   ],
@@ -37,6 +38,6 @@
     "build": "tsc -p tsconfig.build.json",
     "prepack": "bun run build",
     "test": "bun test test/",
-    "check:android": "cd native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug --console=plain"
+    "check:android": "cd native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug :provider-check:assembleDebug --console=plain"
   }
 }

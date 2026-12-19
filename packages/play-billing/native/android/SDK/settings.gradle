@@ -9,3 +9,5 @@ pluginManagement {
 rootProject.name = "exact-play-billing-sdk"
 include ':exact-billing'
 project(':exact-billing').projectDir = file('exact-billing')
+include ':provider-check'
+project(':provider-check').projectDir = file('provider-check')
