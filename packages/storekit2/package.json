@@ -25,6 +25,7 @@
     "native/ios/SDK/ExactStoreKit/Package.swift",
     "native/ios/SDK/ExactStoreKit/Sources",
     "native/ios/SDK/ExactStoreKit/Tests",
+    "native/provider-check",
     "package.json",
     "LICENSE"
   ],

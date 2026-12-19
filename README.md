@@ -20,6 +20,7 @@ bun run typecheck
 bun test packages/
 bun run test:swift
 bun run build:ios
+bun run build:provider
 ```
 
 Each workspace under `packages/` owns its public entry point, tests, version and installation instructions. Native providers target Exact's app-owned `module.contract` format. Installing TypeScript alone does **not** link native code. See the [StoreKit 2 guide](packages/storekit2/README.md) for installation and Exact host checks.

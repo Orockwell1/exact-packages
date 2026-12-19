@@ -10,7 +10,7 @@ final class Storekit2Module: ExactModule {
 
     func products(context: CallContext, args: LocalStorekit2_ProductsArgs) async throws -> [StoreProduct] {
         let products = try await ExactStoreKit.Catalog.products(args.ids)
-        return products.map(contractProduct)
+        return products.map(Self.contractProduct)
     }
 
     func introductoryEligibility(context: CallContext, args: LocalStorekit2_IntroductoryEligibilityArgs) async throws -> IntroEligibility {
@@ -32,7 +32,7 @@ final class Storekit2Module: ExactModule {
         try Task.checkCancellation()
         switch result {
         case .success(let transaction):
-            return Purchase(state: "success", transaction: contractTransaction(transaction))
+            return Purchase(state: "success", transaction: Self.contractTransaction(transaction))
         case .pending:
             return Purchase(state: "pending", transaction: nil)
         case .cancelled:
@@ -41,11 +41,11 @@ final class Storekit2Module: ExactModule {
     }
 
     func restore(context: CallContext, args: LocalStorekit2_RestoreArgs) async throws -> [SignedTransaction] {
-        try await ExactStoreKit.Transactions.restore().map(contractTransaction)
+        try await ExactStoreKit.Transactions.restore().map(Self.contractTransaction)
     }
 
     func unfinished(context: CallContext, args: LocalStorekit2_UnfinishedArgs) async throws -> [SignedTransaction] {
-        try await ExactStoreKit.Transactions.unfinished().map(contractTransaction)
+        try await ExactStoreKit.Transactions.unfinished().map(Self.contractTransaction)
     }
 
     func finish(context: CallContext, args: LocalStorekit2_FinishArgs) async throws -> Bool {
@@ -55,10 +55,10 @@ final class Storekit2Module: ExactModule {
     @MainActor
     func updates(context: CallContext) -> AsyncStream<SignedTransaction> {
         updatesTask?.cancel()
-        let (stream, continuation) = AsyncStream<SignedTransaction>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let (stream, continuation) = AsyncStream<SignedTransaction>.makeStream(bufferingPolicy: .bufferingOldest(16))
         updatesTask = Task {
             defer { continuation.finish() }
-            let source = ExactStoreKit.Transactions.updates { contractTransaction($0) }
+            let source = ExactStoreKit.Transactions.updates(Self.contractTransaction)
             for await transaction in source {
                 try? Task.checkCancellation()
                 guard !Task.isCancelled else { break }
@@ -73,7 +73,7 @@ final class Storekit2Module: ExactModule {
         updatesTask = nil
     }
 
-    private func contractProduct(_ product: ExactStoreKit.StoreProduct) -> StoreProduct {
+    private nonisolated static func contractProduct(_ product: ExactStoreKit.StoreProduct) -> StoreProduct {
         StoreProduct(
             id: product.id,
             displayName: product.displayName,
@@ -87,20 +87,20 @@ final class Storekit2Module: ExactModule {
         )
     }
 
-    private func contractPeriod(_ period: ExactStoreKit.StorePeriod) -> StorePeriod {
+    private nonisolated static func contractPeriod(_ period: ExactStoreKit.StorePeriod) -> StorePeriod {
         StorePeriod(value: Int64(period.value), unit: period.unit)
     }
 
-    private func contractIntroOffer(_ offer: ExactStoreKit.IntroOffer) -> IntroOffer {
+    private nonisolated static func contractIntroOffer(_ offer: ExactStoreKit.IntroOffer) -> IntroOffer {
         IntroOffer(
             displayPrice: offer.displayPrice,
-            period: contractPeriod(offer.period),
+            period: Self.contractPeriod(offer.period),
             periodCount: Int64(offer.periodCount),
             paymentMode: offer.paymentMode
         )
     }
 
-    private func contractTransaction(_ transaction: ExactStoreKit.SignedTransaction) -> SignedTransaction {
+    private nonisolated static func contractTransaction(_ transaction: ExactStoreKit.SignedTransaction) -> SignedTransaction {
         SignedTransaction(
             transactionId: transaction.transactionId,
             originalTransactionId: transaction.originalTransactionId,
