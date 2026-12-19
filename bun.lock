@@ -9,12 +9,18 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/play-billing": {
+      "name": "@orockwell1/exact-play-billing",
+      "version": "0.1.0",
+    },
     "packages/storekit2": {
       "name": "@orockwell1/exact-storekit2",
       "version": "0.1.0",
     },
   },
   "packages": {
+    "@orockwell1/exact-play-billing": ["@orockwell1/exact-play-billing@workspace:packages/play-billing"],
+
     "@orockwell1/exact-storekit2": ["@orockwell1/exact-storekit2@workspace:packages/storekit2"],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],

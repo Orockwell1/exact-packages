@@ -1,0 +1,44 @@
+{
+  "name": "@orockwell1/exact-play-billing",
+  "version": "0.1.0",
+  "description": "Google Play Billing product details, purchases, restoration and purchase updates for Exact on Android",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Orockwell1/exact-packages.git",
+    "directory": "packages/play-billing"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "contract": "./native/module.contract",
+      "default": "./index.ts"
+    }
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "dist/index.d.ts",
+    "native/module.contract",
+    "native/android/PlayBilling.kt",
+    "native/android/SDK/settings.gradle",
+    "native/android/SDK/build.gradle",
+    "native/android/SDK/gradle.properties",
+    "native/android/SDK/gradle/libs.versions.toml",
+    "native/android/SDK/gradlew",
+    "native/android/SDK/gradlew.bat",
+    "native/android/SDK/gradle/wrapper/*",
+    "native/android/SDK/exact-billing/src",
+    "native/android/SDK/provider-check/build.gradle",
+    "native/android/SDK/provider-check/src",
+    "package.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
+    "test": "bun test test/",
+    "check:android": "cd native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug :provider-check:testDebugUnitTest :provider-check:assembleDebug --console=plain"
+  }
+}

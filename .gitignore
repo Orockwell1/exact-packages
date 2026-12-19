@@ -4,6 +4,10 @@ dist/
 build/
 .build/
 .swiftpm/
+.gradle/
+local.properties
+*.iml
+.idea/
 *.tgz
 .exact-toolchain/
 *.log
