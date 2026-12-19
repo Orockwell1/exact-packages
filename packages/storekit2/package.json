@@ -1,0 +1,36 @@
+{
+  "name": "@orockwell1/exact-storekit2",
+  "version": "0.1.0",
+  "description": "StoreKit 2 purchases and signed transactions for Exact on iOS",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Orockwell1/exact-packages.git",
+    "directory": "packages/storekit2"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "contract": "./native/module.contract",
+      "default": "./index.ts"
+    }
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "dist/index.d.ts",
+    "native/module.contract",
+    "native/ios/*.swift",
+    "native/ios/SDK/ExactStoreKit/Package.swift",
+    "native/ios/SDK/ExactStoreKit/Sources",
+    "native/ios/SDK/ExactStoreKit/Tests",
+    "package.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
+    "test": "bun test test/"
+  }
+}

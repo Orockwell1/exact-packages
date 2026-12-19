@@ -1,0 +1,51 @@
+type StorePeriod = {
+  value: int,
+  unit: string,
+}
+
+type IntroOffer = {
+  displayPrice: string,
+  period: StorePeriod,
+  periodCount: int,
+  paymentMode: string,
+}
+
+type StoreProduct = {
+  id: string,
+  displayName: string,
+  description: string,
+  displayPrice: string,
+  price: string,
+  currencyCode: string,
+  type: string,
+  subscriptionPeriod: option<StorePeriod>,
+  introductoryOffer: option<IntroOffer>,
+}
+
+type IntroEligibility = {
+  eligibleForIntroOffer: bool,
+  eligibleForFreeTrial: bool,
+}
+
+type SignedTransaction = {
+  transactionId: string,
+  originalTransactionId: string,
+  productId: string,
+  signedTransactionInfo: string,
+  revoked: bool,
+  upgraded: bool,
+}
+
+type Purchase = {
+  state: string,
+  transaction: option<SignedTransaction>,
+}
+
+module:
+  async products(ids: string[]) -> StoreProduct[]
+  async introductoryEligibility(productId: string) -> IntroEligibility
+  present purchase(productId: string, appAccountToken: option<string>) -> Purchase
+  async restore() -> SignedTransaction[]
+  async unfinished() -> SignedTransaction[]
+  async finish(transactionId: string) -> bool
+  stream updates: SignedTransaction lossless(16)
