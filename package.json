@@ -9,8 +9,11 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test packages/",
     "test:swift": "swift test --package-path packages/storekit2/native/ios/SDK/ExactStoreKit/",
+    "test:android": "cd packages/play-billing/native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest",
+    "build:android": "cd packages/play-billing/native/android/SDK && ./gradlew :exact-billing:assembleDebug",
     "build:ios": "swift build --package-path packages/storekit2/native/ios/SDK/ExactStoreKit/ --triple arm64-apple-ios17.0 --sdk \"$(xcrun --sdk iphoneos --show-sdk-path)\"",
-    "build:provider": "swift build --package-path packages/storekit2/native/provider-check/StoreKit2Provider --sdk \"$(xcrun --sdk iphoneos --show-sdk-path)\" --triple arm64-apple-ios17.0"
+    "build:provider": "swift build --package-path packages/storekit2/native/provider-check/StoreKit2Provider --sdk \"$(xcrun --sdk iphoneos --show-sdk-path)\" --triple arm64-apple-ios17.0",
+    "check:android": "bun run --cwd packages/play-billing check:android"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

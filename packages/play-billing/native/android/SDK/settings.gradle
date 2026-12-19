@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "exact-play-billing-sdk"
+include ':exact-billing'
+project(':exact-billing').projectDir = file('exact-billing')

@@ -15,6 +15,7 @@ jobs:
       - run: bun run typecheck
       - run: bun test packages/
       - run: bun run --cwd packages/storekit2 build
+      - run: bun run --cwd packages/play-billing build
 
   storekit:
     runs-on: macos-latest
@@ -26,3 +27,21 @@ jobs:
       - run: bun run test:swift
       - run: bun run build:ios
       - run: bun run build:provider
+
+  play-billing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test packages/
+      - run: bun run --cwd packages/play-billing build
+      - run: cd packages/play-billing/native/android/SDK && ./gradlew :exact-billing:testDebugUnitTest :exact-billing:assembleDebug --console=plain

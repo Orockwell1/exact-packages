@@ -1,0 +1,59 @@
+type PricingPhase = {
+  displayPrice: string,
+  priceAmountMicros: int,
+  currencyCode: string,
+  billingPeriod: string,
+  billingCycleCount: int,
+  recurrenceMode: int,
+}
+
+type SubscriptionOffer = {
+  basePlanId: string,
+  offerId: option<string>,
+  offerToken: string,
+  pricingPhases: PricingPhase[],
+}
+
+type OneTimeOffer = {
+  displayPrice: string,
+  priceAmountMicros: int,
+  currencyCode: string,
+  offerId: option<string>,
+  offerToken: option<string>,
+}
+
+type StoreProduct = {
+  id: string,
+  displayName: string,
+  description: string,
+  type: string,
+  subscriptionOffers: SubscriptionOffer[],
+  oneTimeOffers: OneTimeOffer[],
+}
+
+type PlayPurchase = {
+  purchaseToken: string,
+  productIds: string[],
+  orderId: option<string>,
+  packageName: string,
+  obfuscatedAccountId: option<string>,
+  purchaseState: string,
+  acknowledged: bool,
+  purchaseTime: int,
+  quantity: int,
+  autoRenewing: bool,
+}
+
+type Purchase = {
+  state: string,
+  transaction: option<PlayPurchase>,
+}
+
+module:
+  async products(ids: string[], productType: string) -> StoreProduct[]
+  present purchase(productId: string, productType: string, basePlanId: option<string>, offerToken: option<string>, obfuscatedAccountId: option<string>) -> Purchase
+  async purchases(productType: string) -> PlayPurchase[]
+  async restore() -> PlayPurchase[]
+  async acknowledge(purchaseToken: string) -> bool
+  async consume(purchaseToken: string) -> bool
+  stream updates: PlayPurchase lossless(16)
