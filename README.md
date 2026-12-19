@@ -1,17 +1,26 @@
 # exact-packages
 
-Open-source reusable packages and native integrations built for [Exact](https://exact.dev) apps.
+Reusable packages and native integrations for [Expo Exact](https://github.com/expo/exact) apps. Independent project, licensed under [MIT](LICENSE).
 
-## Planned Packages
+## Packages
 
-- `storekit2` — Reusable StoreKit 2 subscription & purchase integration for iOS with server-side receipt verification hooks.
-- `play-billing` — Reusable Google Play Billing integration for Android with server-side verification hooks.
-- `apple-reminders` — Optional one-time Apple Reminders import bridge for iOS.
+| Package | Target | What it does |
+| --- | --- | --- |
+| [@orockwell1/exact-storekit2](packages/storekit2) | iOS 17+ | Load products, check introductory offers, purchase, restore and deliver Apple-signed transactions for server verification. |
 
-## Structure
+Google Play Billing and Apple Reminders are planned, not available.
 
-Each package lives under `packages/<name>/` with its own README, tests, and release metadata.
+## Development
 
-## License
+Use Bun 1.4.5. The Apple checks require macOS, Xcode with an iOS SDK, and Swift 6.
 
-MIT
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun test packages/
+bun run test:swift
+bun run build:ios
+bun run build:provider
+```
+
+Each workspace under `packages/` owns its public entry point, tests, version and installation instructions. Native providers target Exact's app-owned `module.contract` format. Installing TypeScript alone does **not** link native code. See the [StoreKit 2 guide](packages/storekit2/README.md) for installation and Exact host checks.
