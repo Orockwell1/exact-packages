@@ -56,7 +56,7 @@ final class Storekit2Module: ExactModule {
     func updates(context: CallContext) -> AsyncStream<SignedTransaction> {
         updatesTask?.cancel()
         let (stream, continuation) = AsyncStream<SignedTransaction>.makeStream(bufferingPolicy: .bufferingOldest(16))
-        updatesTask = Task {
+        let task = Task {
             defer { continuation.finish() }
             let source = ExactStoreKit.Transactions.updates(Self.contractTransaction)
             for await transaction in source {
@@ -65,6 +65,8 @@ final class Storekit2Module: ExactModule {
                 continuation.yield(transaction)
             }
         }
+        updatesTask = task
+        continuation.onTermination = { _ in task.cancel() }
         return stream
     }
 

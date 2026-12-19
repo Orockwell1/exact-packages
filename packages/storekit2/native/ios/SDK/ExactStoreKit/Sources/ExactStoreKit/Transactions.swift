@@ -125,8 +125,8 @@ public enum Transactions {
                     guard !Task.isCancelled else { break }
                     switch continuation.yield(transform(signedTransaction)) {
                     case .enqueued: continue
-                    case .dropped, .terminated: break
-                    @unknown default: break
+                    case .dropped, .terminated: return
+                    @unknown default: return
                     }
                 }
             }
