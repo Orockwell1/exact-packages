@@ -65,6 +65,14 @@ Use a foreground user action for `purchase`; it returns `state` values `success`
 
 Google Play Billing requires the Play Billing manifest components (`ProxyBillingActivity` and related receivers). Exact's stock Android builder currently rejects non-trivial manifest fragments. Until Exact supports manifest merging for packages, integrate this provider through an Exact app-owned module directory and merge the Play Billing AAR manifest into the host `AndroidManifest.xml` manually, or use the isolated Gradle SDK build documented below.
 
+For an app-owned integration, the host module's Gradle dependencies must also supply the Android Main dispatcher used by the SDK (`Dispatchers.Main`); `kotlinx-coroutines-core` alone throws "Module with the Main dispatcher is missing" at runtime. Declare matching versions:
+
+```gradle
+implementation 'com.android.billingclient:billing-ktx:8.3.0'
+implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2'
+implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+```
+
 ## Server verification
 
 The device cannot prove an entitlement to a hostile client. Verify `purchaseToken` with the Google Play Developer API on your backend:

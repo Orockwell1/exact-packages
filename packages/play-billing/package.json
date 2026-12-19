@@ -30,7 +30,8 @@
     "native/android/SDK/gradlew.bat",
     "native/android/SDK/gradle/wrapper/*",
     "native/android/SDK/exact-billing/src",
-    "native/android/SDK/provider-check",
+    "native/android/SDK/provider-check/build.gradle",
+    "native/android/SDK/provider-check/src",
     "package.json",
     "LICENSE"
   ],

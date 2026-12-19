@@ -11,13 +11,11 @@ import com.android.billingclient.api.ProductDetails as GoogleProductDetails
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -26,15 +24,26 @@ import kotlin.coroutines.resume
 class BillingClientGateway(
     private val appContext: android.content.Context,
 ) : BillingGateway {
+    private class Checkout(val productId: String) {
+        val terminal = CompletableDeferred<Pair<GoogleBillingResult, com.android.billingclient.api.Purchase?>>()
+    }
+
+    private var checkout: Checkout? = null
+    private val purchaseUpdates = MutableSharedFlow<List<com.android.billingclient.api.Purchase>>(extraBufferCapacity = 16)
     private val client: BillingClient = BillingClient.newBuilder(appContext)
         .setListener { result, purchases ->
-            purchaseUpdates.tryEmit(result to purchases.orEmpty())
+            val success = result.responseCode == BillingClient.BillingResponseCode.OK
+            val purchaseList = purchases.orEmpty().toList()
+            checkout?.let { pending ->
+                val match = purchaseList.firstOrNull { pending.productId in it.products }
+                if (!success || match != null) pending.terminal.complete(result to match)
+            }
+            if (success) purchaseUpdates.tryEmit(purchaseList)
         }
         .enablePendingPurchases(pendingPurchasesParams())
         .enableAutoServiceReconnection()
         .build()
 
-    private val purchaseUpdates = MutableSharedFlow<Pair<GoogleBillingResult, List<com.android.billingclient.api.Purchase>>>(extraBufferCapacity = 16)
     private var connected: CompletableDeferred<BillingResult>? = null
 
     override val context: android.content.Context get() = appContext
@@ -61,7 +70,7 @@ class BillingClientGateway(
                 }
 
                 override fun onBillingServiceDisconnected() {
-                    // Auto-reconnect reports through onBillingSetupFinished; keep awaiting it.
+                    deferred.complete(BillingResult(BillingResult.SERVICE_DISCONNECTED, "Billing service disconnected"))
                 }
             })
         } catch (error: Throwable) {
@@ -139,43 +148,42 @@ class BillingClientGateway(
             if (params.productDetails.subscriptionOffers.isNotEmpty()) {
                 productParams.setOfferToken(requiredOfferToken(params))
             } else {
-                params.productDetails.oneTimeOffers.firstOrNull { it.offerToken != null }
-                    ?.offerToken?.let(productParams::setOfferToken)
+                val token = params.offerToken ?: params.productDetails.oneTimeOffers.firstNotNullOfOrNull { it.offerToken }
+                token?.let(productParams::setOfferToken)
             }
             val flowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(listOf(productParams.build()))
             params.obfuscatedAccountId?.takeIf { it.isNotBlank() }?.let(flowParams::setObfuscatedAccountId)
             val flow = flowParams.build()
-            val update = CompletableDeferred<Pair<GoogleBillingResult, List<com.android.billingclient.api.Purchase>>>()
-            val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
-                update.complete(purchaseUpdates.first())
+            if (checkout != null) {
+                throw BillingException(BillingResult(BillingResult.DEVELOPER_ERROR, "Checkout already in progress"))
             }
+            val pending = Checkout(params.productDetails.productId)
+            checkout = pending
             try {
                 val launchResult = client.launchBillingFlow(activity, flow)
                 if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
                     return@withContext launchOutcome(mapResult(launchResult))
                 }
-                val (result, purchases) = update.await()
+                val (result, purchase) = pending.terminal.await()
                 if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                     return@withContext launchOutcome(mapResult(result))
                 }
-                val purchase = purchases.firstOrNull { it.purchaseToken.isNotBlank() }
-                    ?: return@withContext PurchaseOutcome.Cancelled
+                if (purchase == null || purchase.purchaseToken.isBlank()) return@withContext PurchaseOutcome.Cancelled
                 when (purchase.purchaseState) {
                     com.android.billingclient.api.Purchase.PurchaseState.PURCHASED -> PurchaseOutcome.Purchased
                     com.android.billingclient.api.Purchase.PurchaseState.PENDING -> PurchaseOutcome.Pending
                     else -> PurchaseOutcome.Cancelled
                 }
             } finally {
-                waiter.cancel()
+                if (checkout === pending) checkout = null
+                if (pending.terminal.isActive) pending.terminal.cancel()
             }
         }
 
     override fun updates(): Flow<StorePurchase> = flow {
-        purchaseUpdates.collect { (result, purchases) ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                purchases.map(::mapPurchase).forEach { emit(it) }
-            }
+        purchaseUpdates.onSubscription { ensureConnected() }.collect { purchases ->
+            purchases.forEach { emit(mapPurchase(it)) }
         }
     }
 

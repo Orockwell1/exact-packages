@@ -15,19 +15,28 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-private val gateways = mutableMapOf<ExactModuleContext, BillingGateway>()
+// Exact gives each invocation its own context. A live updates stream keeps the
+// app's client connected across shorter operations, including restore.
+private var sharedGateway: BillingGateway? = null
 
-private fun gateway(context: ExactModuleContext): BillingGateway =
-    gateways.getOrPut(context) {
-        val androidContext = context.androidContext
-            ?: throw IllegalStateException("ExactModuleContext has no active Android Context")
-        BillingClientGateway(androidContext).also { billing ->
-            context.onStop {
-                gateways.remove(context, billing)
-                billing.disconnect()
+private val activeContexts = mutableSetOf<ExactModuleContext>()
+
+private fun gateway(context: ExactModuleContext): BillingGateway = synchronized(activeContexts) {
+    val android = context.androidContext
+        ?: throw IllegalStateException("ExactModuleContext has no active Android Context")
+    val billing = sharedGateway ?: BillingClientGateway(android.applicationContext).also { sharedGateway = it }
+    if (activeContexts.add(context)) {
+        context.onStop {
+            synchronized(activeContexts) {
+                if (activeContexts.remove(context) && activeContexts.isEmpty()) {
+                    sharedGateway = null
+                    billing.disconnect()
+                }
             }
         }
     }
+    billing
+}
 
 suspend fun products(
     context: ExactModuleContext,
