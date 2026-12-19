@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-class FakeBillingGateway(
+open class FakeBillingGateway(
     override val context: android.content.Context? = null,
 ) : BillingGateway {
     private val catalog = mutableMapOf<String, ProductDetails>()
@@ -69,7 +69,7 @@ class FakeBillingGateway(
         )
         owned[token] = purchase
         updatesFlow.emit(purchase)
-        return PurchaseOutcome.Purchased
+        return PurchaseOutcome.success(purchase)
     }
 
     override fun updates(): Flow<StorePurchase> = updatesFlow.asSharedFlow()

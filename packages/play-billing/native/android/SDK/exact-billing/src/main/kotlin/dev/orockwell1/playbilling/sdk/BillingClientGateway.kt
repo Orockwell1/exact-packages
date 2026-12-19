@@ -169,11 +169,14 @@ class BillingClientGateway(
                 if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                     return@withContext launchOutcome(mapResult(result))
                 }
-                if (purchase == null || purchase.purchaseToken.isBlank()) return@withContext PurchaseOutcome.Cancelled
+                if (purchase == null || purchase.purchaseToken.isBlank()) {
+                    return@withContext PurchaseOutcome.cancelled()
+                }
+                val storePurchase = mapPurchase(purchase)
                 when (purchase.purchaseState) {
-                    com.android.billingclient.api.Purchase.PurchaseState.PURCHASED -> PurchaseOutcome.Purchased
-                    com.android.billingclient.api.Purchase.PurchaseState.PENDING -> PurchaseOutcome.Pending
-                    else -> PurchaseOutcome.Cancelled
+                    com.android.billingclient.api.Purchase.PurchaseState.PURCHASED -> PurchaseOutcome.success(storePurchase)
+                    com.android.billingclient.api.Purchase.PurchaseState.PENDING -> PurchaseOutcome.pending()
+                    else -> PurchaseOutcome.cancelled()
                 }
             } finally {
                 if (checkout === pending) checkout = null
@@ -188,8 +191,8 @@ class BillingClientGateway(
     }
 
     private fun launchOutcome(result: BillingResult): PurchaseOutcome = when (result.code) {
-        BillingResult.USER_CANCELED -> PurchaseOutcome.Cancelled
-        BillingResult.ITEM_ALREADY_OWNED -> PurchaseOutcome.AlreadyOwned
+        BillingResult.USER_CANCELED -> PurchaseOutcome.cancelled()
+        BillingResult.ITEM_ALREADY_OWNED -> PurchaseOutcome.alreadyOwned()
         else -> throw BillingException(result)
     }
 

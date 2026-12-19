@@ -50,7 +50,9 @@ class BillingAdapterTests {
         val gateway = FakeBillingGateway()
         gateway.addProduct(product("coins", "inapp"))
         val outcome = gateway.launchFlow(FakeActivity(), FlowParameters(gateway.productDetails("inapp", listOf("coins")).productDetails[0], null, null, "account-1"))
-        assertEquals(PurchaseOutcome.Purchased, outcome)
+        assertEquals("success", outcome.state)
+        assertEquals("coins", outcome.purchase?.productIds?.single())
+        assertTrue(outcome.purchase?.purchaseToken?.isNotBlank() == true)
         val purchases = gateway.purchases("inapp")
         assertEquals(1, purchases.size)
         assertEquals("account-1", purchases[0].obfuscatedAccountId)
@@ -75,8 +77,8 @@ class BillingAdapterTests {
         val gateway = FakeBillingGateway()
         gateway.addProduct(product("premium", "subs"))
         gateway.addProduct(product("coins", "inapp"))
-        gateway.launchFlow(FakeActivity(), FlowParameters(gateway.productDetails("subscription", listOf("premium")).productDetails[0], "monthly", null, null))
-        gateway.launchFlow(FakeActivity(), FlowParameters(gateway.productDetails("inapp", listOf("coins")).productDetails[0], null, null, null))
+        assertEquals("success", gateway.launchFlow(FakeActivity(), FlowParameters(gateway.productDetails("subscription", listOf("premium")).productDetails[0], "monthly", null, null)).state)
+        assertEquals("success", gateway.launchFlow(FakeActivity(), FlowParameters(gateway.productDetails("inapp", listOf("coins")).productDetails[0], null, null, null)).state)
         assertEquals(2, gateway.purchases("subscription").size + gateway.purchases("inapp").size)
     }
 

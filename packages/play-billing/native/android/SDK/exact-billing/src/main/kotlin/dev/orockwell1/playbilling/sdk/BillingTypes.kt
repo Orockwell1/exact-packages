@@ -74,6 +74,18 @@ data class StorePurchase(
     val autoRenewing: Boolean,
 )
 
+data class PurchaseOutcome(
+    val state: String,
+    val purchase: StorePurchase? = null,
+) {
+    companion object {
+        fun success(purchase: StorePurchase) = PurchaseOutcome("success", purchase)
+        fun pending() = PurchaseOutcome("pending")
+        fun cancelled() = PurchaseOutcome("cancelled")
+        fun alreadyOwned() = PurchaseOutcome("already_owned")
+    }
+}
+
 data class BillingResult(
     val code: Int,
     val message: String,
@@ -94,13 +106,6 @@ data class BillingResult(
         const val ITEM_NOT_OWNED = 8
         const val NETWORK_ERROR = 12
     }
-}
-
-enum class PurchaseOutcome {
-    Purchased,
-    Pending,
-    Cancelled,
-    AlreadyOwned,
 }
 
 data class ProductDetailsResult(

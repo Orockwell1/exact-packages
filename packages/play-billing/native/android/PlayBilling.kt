@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 // Exact gives each invocation its own context. A live updates stream keeps the
 // app's client connected across shorter operations, including restore.
-private var sharedGateway: BillingGateway? = null
+internal var sharedGateway: BillingGateway? = null
 
 private val activeContexts = mutableSetOf<ExactModuleContext>()
 
@@ -98,17 +98,14 @@ suspend fun purchase(
     } catch (error: BillingException) {
         throw error.toContract()
     }
-    return when (outcome) {
-        dev.orockwell1.playbilling.sdk.PurchaseOutcome.Purchased -> {
-            val found = gateway(context).purchases(productType)
-                .firstOrNull { it.purchaseToken.isNotBlank() && it.productIds.contains(productId) }
-                ?: throw PlayBillingError("VERIFICATION_FAILED", "Purchase completed without a token")
-            Purchase("success", contractPurchase(found))
+    val transaction = outcome.purchase
+    if (outcome.state == "success") {
+        val purchase = transaction
+        if (purchase == null || purchase.purchaseToken.isBlank() || !purchase.productIds.contains(productId)) {
+            throw PlayBillingError("VERIFICATION_FAILED", "Purchase completed without a matching token")
         }
-        dev.orockwell1.playbilling.sdk.PurchaseOutcome.Pending -> Purchase("pending", null)
-        dev.orockwell1.playbilling.sdk.PurchaseOutcome.AlreadyOwned -> Purchase("already_owned", null)
-        dev.orockwell1.playbilling.sdk.PurchaseOutcome.Cancelled -> Purchase("cancelled", null)
     }
+    return Purchase(outcome.state, transaction?.let(::contractPurchase))
 }
 
 suspend fun updates(
