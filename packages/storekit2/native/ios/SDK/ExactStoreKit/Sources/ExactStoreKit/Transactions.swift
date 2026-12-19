@@ -116,16 +116,22 @@ public enum Transactions {
     public static func updates<T: Sendable>(
         _ transform: @escaping @Sendable (SignedTransaction) -> T
     ) -> AsyncStream<T> {
-        let updates = TransactionUpdatesIterator()
-        return demandDrivenStream(
-            next: { await updates.next() },
-            transform: { verification -> T? in
-                guard let signedTransaction = signedTransaction(from: verification) else {
-                    return nil
+        AsyncStream { continuation in
+            let task = Task {
+                defer { continuation.finish() }
+                for await result in Transaction.updates {
+                    guard !Task.isCancelled else { break }
+                    guard let signedTransaction = signedTransaction(from: result) else { continue }
+                    guard !Task.isCancelled else { break }
+                    switch continuation.yield(transform(signedTransaction)) {
+                    case .enqueued: continue
+                    case .dropped, .terminated: break
+                    @unknown default: break
+                    }
                 }
-                return transform(signedTransaction)
             }
-        )
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     static func purchaseOptions(appAccountToken: String?) throws -> Set<Product.PurchaseOption> {
@@ -246,26 +252,5 @@ public enum Transactions {
             appendSignedTransaction(from: verification(from: result), to: &transactions)
         }
         return transactions
-    }
-}
-
-private actor TransactionUpdatesIterator {
-    private var iterator: Transaction.Transactions.AsyncIterator
-
-    init() {
-        iterator = Transaction.updates.makeAsyncIterator()
-    }
-
-    func next() async -> TransactionVerification? {
-        guard !Task.isCancelled else {
-            return nil
-        }
-        var iterator = self.iterator
-        let result = await iterator.next()
-        self.iterator = iterator
-        guard !Task.isCancelled, let result else {
-            return nil
-        }
-        return Transactions.verification(from: result)
     }
 }
